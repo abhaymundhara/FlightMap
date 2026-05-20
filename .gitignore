@@ -1,0 +1,5 @@
+# Build and packaging directories
+MapFlight.app/
+
+# macOS system files
+.DS_Store
