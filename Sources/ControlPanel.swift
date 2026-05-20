@@ -115,6 +115,9 @@ struct VisualEffectView: NSViewRepresentable {
 // MARK: - Left Sidebar: Routes & Waypoints
 struct LeftSidebarView: View {
     @ObservedObject var viewModel: FlightMapViewModel
+    @State private var newLocationQuery = ""
+    @State private var isSearching = false
+    @State private var searchError = false
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -158,6 +161,47 @@ struct LeftSidebarView: View {
                 .padding(.vertical, 8)
                 .background(Color.white.opacity(0.08))
                 .cornerRadius(8)
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            
+            // Add custom endpoint search bar
+            HStack(spacing: 8) {
+                ZStack(alignment: .trailing) {
+                    TextField(searchError ? "Location not found" : "Add stop (e.g. London Eye)...", text: $newLocationQuery, onCommit: addCustomEndpoint)
+                        .textFieldStyle(.plain)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(searchError ? Color.red.opacity(0.15) : Color.white.opacity(0.06))
+                        .cornerRadius(6)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(searchError ? Color.red.opacity(0.4) : Color.white.opacity(0.1), lineWidth: 1)
+                        )
+                        .foregroundColor(searchError ? .red : .white)
+                        .disabled(isSearching)
+                    
+                    if isSearching {
+                        ProgressView()
+                            .controlSize(.small)
+                            .padding(.trailing, 8)
+                    } else if !newLocationQuery.isEmpty {
+                        Button(action: { newLocationQuery = "" }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.trailing, 8)
+                    }
+                }
+                
+                Button(action: addCustomEndpoint) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
+                        .foregroundColor(newLocationQuery.isEmpty ? .secondary : .purple)
+                }
+                .buttonStyle(.plain)
+                .disabled(newLocationQuery.isEmpty || isSearching)
             }
             .padding(.horizontal)
             .padding(.bottom, 12)
@@ -244,6 +288,69 @@ struct LeftSidebarView: View {
                     }
                 }
                 .padding()
+            }
+        }
+    }
+    
+    private func addCustomEndpoint() {
+        let query = newLocationQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
+        
+        isSearching = true
+        searchError = false
+        
+        // 1. Try parsing coordinate input: "lat, lon" or "lat lon"
+        let components = query.components(separatedBy: CharacterSet(charactersIn: ", "))
+                              .filter { !$0.isEmpty }
+        if components.count == 2,
+           let lat = Double(components[0]),
+           let lon = Double(components[1]) {
+            let coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+            let newWp = Waypoint(
+                title: "Custom Point (\(String(format: "%.4f, %.4f", lat, lon)))",
+                coordinate: coord,
+                altitude: 400.0,
+                pitch: 62.0,
+                heading: 0.0,
+                duration: 8.0,
+                orbitSpeed: 0.05
+            )
+            viewModel.route.waypoints.append(newWp)
+            viewModel.currentWaypointIndex = viewModel.route.waypoints.count - 1
+            newLocationQuery = ""
+            isSearching = false
+            return
+        }
+        
+        // 2. Otherwise query MKLocalSearch for matching addresses/landmarks
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        let search = MKLocalSearch(request: request)
+        search.start { response, error in
+            DispatchQueue.main.async {
+                self.isSearching = false
+                if let mapItem = response?.mapItems.first {
+                    let coord = mapItem.placemark.coordinate
+                    let name = mapItem.name ?? query
+                    let newWp = Waypoint(
+                        title: name,
+                        coordinate: coord,
+                        altitude: 400.0,
+                        pitch: 62.0,
+                        heading: 0.0,
+                        duration: 8.0,
+                        orbitSpeed: 0.05
+                    )
+                    self.viewModel.route.waypoints.append(newWp)
+                    self.viewModel.currentWaypointIndex = self.viewModel.route.waypoints.count - 1
+                    self.newLocationQuery = ""
+                } else {
+                    self.searchError = true
+                    // clear warning status after 2 seconds
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                        self.searchError = false
+                    }
+                }
             }
         }
     }

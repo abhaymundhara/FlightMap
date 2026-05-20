@@ -92,8 +92,9 @@ public struct FlightMapView: NSViewRepresentable {
             nsView.mapType = viewModel.mapType
         }
         
-        // Re-align route overlay if route changes
-        if context.coordinator.lastRouteID != viewModel.route.id {
+        // Re-align route overlay if route changes or waypoint count changes
+        if context.coordinator.lastRouteID != viewModel.route.id ||
+           context.coordinator.lastWaypointCount != viewModel.route.waypoints.count {
             context.coordinator.setupRouteOverlay(on: nsView)
         }
         
@@ -110,6 +111,7 @@ public struct FlightMapView: NSViewRepresentable {
     public class Coordinator: NSObject, MKMapViewDelegate {
         var viewModel: FlightMapViewModel
         var lastRouteID: UUID?
+        var lastWaypointCount: Int = 0
         var activeWaypointIndex: Int = 0
         
         private var timer: Timer?
@@ -169,6 +171,7 @@ public struct FlightMapView: NSViewRepresentable {
         func setupRouteOverlay(on mapView: MKMapView) {
             mapView.removeOverlays(mapView.overlays)
             lastRouteID = viewModel.route.id
+            lastWaypointCount = viewModel.route.waypoints.count
             activeWaypointIndex = viewModel.currentWaypointIndex
             
             let coords = viewModel.route.waypoints.map { $0.coordinate }
