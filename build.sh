@@ -32,10 +32,6 @@ swiftc \
   Sources/*.swift \
   -framework SwiftUI \
   -framework MapKit \
-  -framework ScreenCaptureKit \
-  -framework AVFoundation \
-  -framework CoreMedia \
-  -framework CoreGraphics \
   -framework AppKit
 
 # 5. Apply ad-hoc codesigning (crucial for ScreenCaptureKit permissions)

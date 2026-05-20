@@ -20,8 +20,6 @@
 	<string>1</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
-	<key>NSScreenCaptureUsageDescription</key>
-	<string>MapFlight requires screen capture permission to stream your slide presentation in the background and overlay the cinematic 3D map.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
